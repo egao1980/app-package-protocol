@@ -1,5 +1,5 @@
 (defsystem "app-package-protocol"
-  :version "0.1.0"
+  :version "0.2.0"
   :description "Describe a Common Lisp application once and package it for an OS: files by role, icons, desktop entries, services; one backend per package format"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -18,6 +18,7 @@
                (:file "features")
                (:file "tree")
                (:file "stage")
+               (:file "manifest")
                (:file "validate")
                (:file "build"))
   :in-order-to ((test-op (test-op "app-package-protocol/tests"))))
@@ -54,6 +55,7 @@
                (:file "stage-test")
                (:file "build-test")
                (:file "runtime-test")
+               (:file "manifest-test")
                (:file "bundle-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)

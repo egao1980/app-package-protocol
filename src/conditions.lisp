@@ -113,11 +113,25 @@ it."))
    (exit-code :initarg :exit-code :reader bundle-failed-exit-code)
    (output :initarg :output :reader bundle-failed-output))
   (:report (lambda (condition stream)
-             (format stream "~{~A~^ ~} ~:[could not be started~;~:*failed with ~
-                             exit code ~D~]:~%~A"
-                     (bundle-failed-command condition)
-                     (bundle-failed-exit-code condition)
-                     (bundle-failed-output condition))))
+             (let ((command (bundle-failed-command condition))
+                   (exit-code (bundle-failed-exit-code condition)))
+               (format stream "~{~A~^ ~} ~:[could not be started~;~:*failed with ~
+                               exit code ~D~]:~%~A"
+                       command exit-code (bundle-failed-output condition))
+               ;; cl-repo exits with 2 for an option it does not know.
+               (when (and (eql 2 exit-code)
+                          (member "--gui" command :test #'string=))
+                 (format stream "~&--gui needs cl-repo 0.57.0 or later.")))))
   (:documentation "COMMAND (a list) failed; EXIT-CODE is NIL when it could not be
 started. OUTPUT is what it printed, or why it did not start. Restarts RETRY and
 USE-VALUE (a directory that already holds the bundle)."))
+
+(define-condition invalid-bundle-manifest (app-package-error)
+  ((path :initarg :path :reader invalid-bundle-manifest-path)
+   (reason :initarg :reason :reader invalid-bundle-manifest-reason))
+  (:report (lambda (condition stream)
+             (format stream "~A is not a bundle manifest that can be used: ~A"
+                     (uiop:native-namestring (invalid-bundle-manifest-path condition))
+                     (invalid-bundle-manifest-reason condition))))
+  (:documentation "The file PATH, a bundle's bundle.sexp, cannot be read or has a
+format this version does not know; REASON says which."))

@@ -69,6 +69,7 @@ Subclass `package-backend` and define `backend-format`, `backend-os`, `backend-c
 
 - A backend's own checks are an `append` method of `application-problems`. Specialise only its backend argument: then they come after the protocol's.
 - `entry-point-path` is the path in the package of an entry point's executable (`.exe` with a `:windows` backend).
+- `entry-point-bundle` says what `cl-repo bundle` recorded about that executable: console or GUI, libraries, helpers.
 - `icon-png` makes any icon size from the one source set; `icon-set-largest-size` says how far to go.
 
 The **install tree** holds files with modes on any host: `make-install-tree`, `tree-add-file` (octets, a string as UTF-8, or a pathname read when needed), `tree-add-directory`, `tree-entries`, `tree-entry`, `tree-file-string`, `tree-archive-entries`, `write-tree`. Paths are relative and `/`-separated.
@@ -90,7 +91,20 @@ In tests and development, bind `app-package-runtime:*layout-directory*` to the d
 
 ```lisp
 (bundle-application "hello" :directory #p"/src/hello/")   ; runs cl-repo bundle => …/dist/hello/
+(bundle-application "hello" :directory #p"/src/hello/" :gui t)   ; a windowed program: no console on Windows
 ```
+
+It returns the directory that `cl-repo` names, whatever the bundle is called. `:gui t` needs `cl-repo` 0.57.0 or later; without it the system's `.asd` decides.
+
+`cl-repo` 0.57.0 and later describe the bundle in `bundle.sexp` ([the format](https://github.com/egao1980/cl-repository/blob/main/docs/reference.md#what-is-in-the-directory)):
+
+```lisp
+(getf (bundle-manifest #p"/src/hello/dist/hello/") :application-type)   ; => :GUI
+(getf (bundle-manifest #p"/src/hello/dist/hello/") :helpers)            ; => ("cl-stack-webview-helper.exe")
+(entry-point-bundle entry-point application backend)   ; the manifest of the bundle an entry point runs, or NIL
+```
+
+`bundle-manifest` returns NIL for a directory without one (an older `cl-repo`, another tool): it can be packaged all the same. Helper programs that `cl-repo` copied beside their library are in the `:program` payload already; they need no `:helper` payload.
 
 On Windows `cl-repo` is a `.cmd`, which cannot be started by its bare name: pass `:cl-repo (process-protocol:find-program "cl-repo.cmd")`.
 
@@ -108,6 +122,7 @@ Errors are `app-package-error`; `unsupported-feature` is a `warning`.
 | `package-exists` | `continue`: replace the file |
 | `package-unsupported-operation` | |
 | `bundle-failed` | `retry`; `use-value`: a directory that holds the bundle |
+| `invalid-bundle-manifest` (a `bundle.sexp` that cannot be read, or of a newer format) | |
 
 ## Develop
 
