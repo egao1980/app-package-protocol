@@ -1,21 +1,113 @@
 # app-package-protocol
 
-Describe a Common Lisp application once and package it for an OS: files by role, icons, desktop entries, services; one backend per package format
+Describe a Common Lisp application once and package it for an OS: files by role, icons, desktop entries, services; one backend per package format.
 
-A CLOS protocol: generic functions (`src/protocol.lisp`), conditions with
-restarts (`src/conditions.lisp`) and an in-memory reference backend
-(`src/memory.lisp`).
+A description is plain data. A backend turns it into an install tree in memory and writes that as a package, so a `.deb` can be made on Windows. The executable itself comes from `cl-repo bundle`.
+
+| System | Package | Holds |
+|--------|---------|-------|
+| `app-package-protocol` | `app-package-protocol` (nickname `stack-app-package`) | description, features, install tree, backend protocol, conditions |
+| `app-package-protocol/bundle` | same | `bundle-command`, `bundle-application`: run `cl-repo bundle` |
+| `app-package-protocol/runtime` | `app-package-runtime` | what the packaged application loads to find its files; ASDF/UIOP only |
+
+Backends are systems of their own, named `app-package-backend-<target>`. The user also loads a PNG codec (`image-backend-lisp`) when the description has icons, and a process-protocol backend for `/bundle`.
+
+## Describe an application
 
 ```lisp
-(asdf:load-system "app-package-protocol")
-(let ((backend (app-package-protocol:make-memory-backend)))
-  (app-package-protocol:store backend "a" 1)
-  (app-package-protocol:fetch backend "a")) ; => 1
+(use-package :app-package-protocol)
+
+(defparameter *hello*
+  (make-application
+   :name "hello" :version "1.2.3" :vendor "Example Org"
+   :payloads (list (make-payload :source #p"dist/hello/" :role :program)
+                   (make-payload :source #p"www/" :role :resource
+                                 :destination "www/"))
+   :entry-points (list (make-entry-point :name "hello" :executable "hello"
+                                         :kind :gui))
+   :icons (make-icon-set :sources (list #p"icon-512.png"))
+   :desktop-entry (make-desktop-entry :categories '("Utility"))
+   :services (list (make-service :name "hello-daemon" :entry-point "hello"
+                                 :arguments '("--serve")
+                                 :restart :on-failure))))
 ```
 
-Backends that need other libraries go in their own systems and
-repositories, named `app-package-backend-<name>`, each depending on
-`app-package-protocol`.
+A value of the wrong type is a `type-error` at construction. A payload source is a directory (a pathname without a name), a file, or literal content (a string or octets). The first entry point is the primary one.
+
+## Package it
+
+```lisp
+(build-package *hello* backend :output-directory #p"packages/")   ; => a package-result
+```
+
+`build-package` warns about each feature the backend cannot express (`unsupported-feature`), refuses a description with problems (`invalid-application`) and does not replace an existing package (`package-exists`) unless `:overwrite` is true. `application-features`, `unsupported-features`, `application-problems` and `validate-application` give the same answers without building.
+
+A result has `package-result-path`, `-size`, `-checksum`, `-format`, `-paths`. `sign-package` is part of the protocol; the default method signals `package-unsupported-operation`.
+
+## Write a backend
+
+Subclass `package-backend` and define `backend-format`, `backend-os`, `backend-capabilities`, `role-directory` (for every role in `+payload-roles+`), `package-file-name`, `stage-application` and the primary method of `build-package`:
+
+```lisp
+(defmethod stage-application (application (backend my-backend))
+  (let ((tree (stage-payloads application backend)))   ; payloads and the layout file
+    (tree-add-file tree "META" (application-version application))
+    tree))
+
+(defmethod build-package (application (backend my-backend)
+                          &key output-directory overwrite)
+  (declare (ignore overwrite))       ; the :around method has checked it
+  (let ((tree (stage-application application backend))
+        (path (merge-pathnames (package-file-name application backend)
+                               output-directory)))
+    (stack-pathlib:write-bytes
+     path (compression-protocol:write-archive-bytes
+           (tree-archive-entries tree) :format :tar))
+    (make-package-result :path path :application application
+                         :backend backend :tree tree)))
+```
+
+- A backend's own checks are an `append` method of `application-problems`. Specialise only its backend argument: then they come after the protocol's.
+- `entry-point-path` is the path in the package of an entry point's executable (`.exe` with a `:windows` backend).
+- `icon-png` makes any icon size from the one source set; `icon-set-largest-size` says how far to go.
+
+The **install tree** holds files with modes on any host: `make-install-tree`, `tree-add-file` (octets, a string as UTF-8, or a pathname read when needed), `tree-add-directory`, `tree-entries`, `tree-entry`, `tree-file-string`, `tree-archive-entries`, `write-tree`. Paths are relative and `/`-separated.
+
+## Find the files at run time
+
+`stage-payloads` puts a layout file, `app-package.sexp`, beside the executable. The application loads `app-package-protocol/runtime`:
+
+```lisp
+(app-package-runtime:installed-p)
+(app-package-runtime:role-directory :resource)          ; NIL when not installed
+(app-package-runtime:resource-path "www/index.html")
+(app-package-runtime:resource-path "my-helper" :role :helper)
+```
+
+In tests and development, bind `app-package-runtime:*layout-directory*` to the directory of a layout file.
+
+## Build the executable
+
+```lisp
+(bundle-application "hello" :directory #p"/src/hello/")   ; runs cl-repo bundle => …/dist/hello/
+```
+
+On Windows `cl-repo` is a `.cmd`, which cannot be started by its bare name: pass `:cl-repo (process-protocol:find-program "cl-repo.cmd")`.
+
+## Conditions
+
+Errors are `app-package-error`; `unsupported-feature` is a `warning`.
+
+| Condition | Restarts |
+|-----------|----------|
+| `invalid-application` (holds `application-problem` objects) | `continue`: go on |
+| `unsupported-feature` | `muffle-warning` |
+| `invalid-tree-path` | |
+| `duplicate-tree-path` | `continue`: replace the entry |
+| `missing-payload-source` | `use-value`: another source; `continue`: leave the payload out |
+| `package-exists` | `continue`: replace the file |
+| `package-unsupported-operation` | |
+| `bundle-failed` | `retry`; `use-value`: a directory that holds the bundle |
 
 ## Develop
 
@@ -24,11 +116,4 @@ cl-repo test                  # install the dependencies, run the Rove suite
 cl-repo version --bump minor  # new API: bump the .asd :version
 ```
 
-## Publish
-
-`.github/workflows/test.yml` runs the suite on Linux, macOS and Windows.
-After a merge to `main`, publish the source package:
-
-```sh
-gh workflow run publish-checkout.yml
-```
+`.github/workflows/test.yml` runs the suite. After a merge to `main`, `gh workflow run publish-checkout.yml` publishes the source package.
