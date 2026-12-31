@@ -122,6 +122,17 @@
   (write-file directory "tool" "helper")
   directory)
 
+(defun manifest-text (&rest overrides)
+  "The bundle.sexp that cl-repo bundle writes for make-dist's dist/."
+  (with-standard-io-syntax
+      (prin1-to-string
+       (append overrides
+               '(:bundle-format 1 :name "hello" :system "hello" :version "1.2.3"
+                 :executable "hello" :application-type :console
+                 :os "linux" :arch "amd64" :lisp (:type "SBCL" :version "2.6.11")
+                 :libraries ("lib/libfoo.so") :helpers nil :data nil
+                 :licenses ("licenses/foo/LICENSE"))))))
+
 (defun simple-application (directory &rest overrides)
   "One console entry point over DIRECTORY's dist/, with a vendor."
   (apply #'make-application

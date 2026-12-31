@@ -68,4 +68,9 @@
    #:bundle-failed-output
    ;; restart name of bundle-application (ASDF's convention)
    #:retry
-   #:entry-point-path))
+   #:entry-point-path
+   #:bundle-manifest
+   #:entry-point-bundle
+   #:invalid-bundle-manifest
+   #:invalid-bundle-manifest-path
+   #:invalid-bundle-manifest-reason))
