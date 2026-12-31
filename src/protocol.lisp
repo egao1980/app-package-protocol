@@ -1,11 +1,14 @@
 (in-package #:app-package-protocol)
 
-;;; Contract skeleton: the backend class and the generic functions of the
-;;; brief (cl-stack docs/capabilities/app-package.md). The implementation
-;;; fills in the rest and may move these forms.
+(defun host-architecture ()
+  "The architecture of this machine, as Debian names it."
+  (cond ((uiop:featurep '(:or :x86-64 :amd64 :x64)) "amd64")
+        ((uiop:featurep '(:or :arm64 :aarch64)) "arm64")
+        (t (string-downcase (machine-type)))))
 
 (defclass package-backend ()
-  ((architecture :initarg :architecture :reader backend-architecture))
+  ((architecture :initarg :architecture :initform (host-architecture)
+                 :type string :reader backend-architecture))
   (:documentation "Base class of package backends. ARCHITECTURE is a string
 such as \"amd64\" or \"arm64\"; the default is the host's."))
 
@@ -40,7 +43,11 @@ when there are problems (restart CONTINUE returns NIL); else T."))
   (:documentation "The file name of the package."))
 
 (defgeneric build-package (application backend &key output-directory overwrite)
-  (:documentation "Write the package; return a PACKAGE-RESULT."))
+  (:documentation "Write the package; return a PACKAGE-RESULT. A backend defines
+the primary method. The :AROUND method on PACKAGE-BACKEND validates APPLICATION,
+creates OUTPUT-DIRECTORY (default: the current directory) and signals
+PACKAGE-EXISTS (restart CONTINUE: replace) for an existing file unless OVERWRITE is
+true. The primary method gets OUTPUT-DIRECTORY as a directory pathname."))
 
 (defgeneric sign-package (result backend signing &key store)
   (:documentation "Sign a built package. Not built in the first slice."))

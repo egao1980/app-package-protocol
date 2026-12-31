@@ -67,4 +67,5 @@
    #:bundle-failed #:bundle-failed-command #:bundle-failed-exit-code
    #:bundle-failed-output
    ;; restart name of bundle-application (ASDF's convention)
-   #:retry))
+   #:retry
+   #:entry-point-path))

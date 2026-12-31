@@ -3,11 +3,23 @@
   :description "Describe a Common Lisp application once and package it for an OS: files by role, icons, desktop entries, services; one backend per package format"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("compression-protocol" "crypto-protocol/digest" "image-protocol" "secrets-protocol/store" "cl-stack-pathlib")
+  :depends-on ((:version "compression-protocol" "0.16.1")
+               (:version "crypto-protocol/digest" "0.12.0")
+               (:version "image-protocol" "0.4.1")
+               (:version "secrets-protocol/store" "0.2.0")
+               (:version "cl-stack-pathlib" "0.30.1"))
   :pathname "src"
   :serial t
   :components ((:file "package")
-               (:file "protocol"))
+               (:file "protocol")
+               (:file "conditions")
+               (:file "description")
+               (:file "icons")
+               (:file "features")
+               (:file "tree")
+               (:file "stage")
+               (:file "validate")
+               (:file "build"))
   :in-order-to ((test-op (test-op "app-package-protocol/tests"))))
 
 (defsystem "app-package-protocol/runtime"
@@ -19,7 +31,8 @@
 (defsystem "app-package-protocol/bundle"
   :description "Build the executable with cl-repo bundle, through process-protocol"
   :license "MIT"
-  :depends-on ("app-package-protocol" "process-protocol")
+  :depends-on ("app-package-protocol"
+               (:version "process-protocol" "0.20.0"))
   :pathname "src"
   :components ((:file "bundle")))
 
