@@ -45,11 +45,13 @@ ALGORITHM is one of CRYPTO-PROTOCOL:DIGEST's, such as :sha256 or :md5."
 (defmethod build-package :around (application (backend package-backend)
                                   &key output-directory overwrite)
   (validate-application application backend)
-  (let* ((directory (uiop:ensure-directory-pathname
-                     (or output-directory (uiop:getcwd))))
-         (name (uiop:parse-native-namestring
-                (package-file-name application backend)))
-         (path (merge-pathnames name directory)))
+  (let* ((directory (merge-pathnames
+                     (uiop:ensure-directory-pathname (or output-directory ""))
+                     (uiop:getcwd)))
+         (path (merge-pathnames
+                (uiop:parse-native-namestring
+                 (package-file-name application backend))
+                directory)))
     (stack-pathlib:mkdir directory)
     (when (and (not overwrite) (stack-pathlib:exists-p path))
       (restart-case (error 'package-exists :path path :application application
@@ -57,6 +59,10 @@ ALGORITHM is one of CRYPTO-PROTOCOL:DIGEST's, such as :sha256 or :md5."
         (continue ()
           :report "Replace it."
           (setf overwrite t))))
+    ;; WRITE-TREE only adds files: what the old package had and the new one has not
+    ;; would stay.
+    (when (uiop:directory-exists-p path)
+      (uiop:delete-directory-tree (uiop:ensure-directory-pathname path) :validate t))
     (call-next-method application backend :output-directory directory
                                           :overwrite overwrite)))
 

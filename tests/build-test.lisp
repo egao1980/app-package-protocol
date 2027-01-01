@@ -96,6 +96,35 @@
         (ok (equal "hello-1.2.3.tar" (file-namestring seen)))
         (ok (typep result 'package-result) "continue replaces the file")))))
 
+(deftest a-replaced-directory-keeps-no-stale-file
+  (with-fixture (dir temp-dir)
+    (make-dist dir)
+    (let ((app (simple-application dir))
+          (backend (make-instance 'test-directory-backend))
+          (out (merge-pathnames "out/" dir)))
+      (write-file dir "out/other.txt" "not the package's")
+      (let ((path (package-result-path (build-package app backend :output-directory out))))
+        (write-file path "old.txt" "of the last build")
+        (ok (signals (setf *sink* (build-package app backend :output-directory out))
+                     'package-exists))
+        (ok (uiop:file-exists-p (merge-pathnames "old.txt" path)))
+        (build-package app backend :output-directory out :overwrite t)
+        (ok (not (uiop:file-exists-p (merge-pathnames "old.txt" path))))
+        (ok (uiop:file-exists-p (merge-pathnames "out/other.txt" dir)))))))
+
+(deftest a-relative-output-directory
+  (with-fixture (dir temp-dir)
+    (make-dist dir)
+    (uiop:with-current-directory (dir)
+      ;; The process directory decides, whatever the default pathname is.
+      (let* ((*default-pathname-defaults* (merge-pathnames "elsewhere/" dir))
+             (path (package-result-path
+                    (build-package (simple-application dir)
+                                   (make-instance 'test-backend)
+                                   :output-directory #p"out/"))))
+        (ok (uiop:absolute-pathname-p path))
+        (ok (uiop:file-exists-p (merge-pathnames "out/hello-1.2.3.tar" dir)))))))
+
 (deftest signing-is-described-not-built
   (with-fixture (dir temp-dir)
     (make-dist dir)

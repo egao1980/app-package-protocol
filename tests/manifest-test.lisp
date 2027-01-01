@@ -59,3 +59,23 @@
         (write-file dir "dist/hello.exe" "MZ")
         (write-file dir "dist/bundle.sexp" (manifest-text :executable "hello.exe"))
         (ok (bundle windows) "hello is hello.exe on Windows")))))
+
+(deftest a-world-is-the-program-of-its-bundle
+  (with-fixture (dir temp-dir)
+    (write-file dir "world/app.mir" "world")
+    (write-file dir "world/bundle.sexp" (world-manifest-text))
+    (let* ((entry-point (make-entry-point :name "hello" :executable "app.mir" :kind :gui))
+           (app (make-application
+                 :name "hello" :version "1.2.3"
+                 :payloads (list (make-payload :source (merge-pathnames "world/" dir)
+                                               :role :program))
+                 :entry-points (list entry-point)))
+           (backend (make-instance 'test-backend)))
+      (ok (equal "app.mir" (getf (bundle-manifest (merge-pathnames "world/" dir)) :world)))
+      (ok (equal "app.mir" (getf (entry-point-bundle entry-point app backend) :world)))
+      (ok (not (member :missing-executable
+                       (names (application-problems app backend) #'problem-kind)))))
+    (write-file dir "world/bundle.sexp" (world-manifest-text :world nil))
+    (ok (signals (bundle-manifest (merge-pathnames "world/" dir))
+                 'invalid-bundle-manifest)
+        "neither an executable nor a world")))

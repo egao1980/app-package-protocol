@@ -119,9 +119,12 @@ it."))
                                exit code ~D~]:~%~A"
                        command exit-code (bundle-failed-output condition))
                ;; cl-repo exits with 2 for an option it does not know.
-               (when (and (eql 2 exit-code)
-                          (member "--gui" command :test #'string=))
-                 (format stream "~&--gui needs cl-repo 0.57.0 or later.")))))
+               (when (eql 2 exit-code)
+                 (loop for (option version) in '(("--gui" "0.57.0")
+                                                 ("--target" "0.59.0"))
+                       when (member option command :test #'string=)
+                         do (format stream "~&~A needs cl-repo ~A or later."
+                                    option version))))))
   (:documentation "COMMAND (a list) failed; EXIT-CODE is NIL when it could not be
 started. OUTPUT is what it printed, or why it did not start. Restarts RETRY and
 USE-VALUE (a directory that already holds the bundle)."))

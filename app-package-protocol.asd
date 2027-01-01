@@ -1,5 +1,5 @@
 (defsystem "app-package-protocol"
-  :version "0.2.0"
+  :version "0.3.0"
   :description "Describe a Common Lisp application once and package it for an OS: files by role, icons, desktop entries, services; one backend per package format"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -24,13 +24,15 @@
   :in-order-to ((test-op (test-op "app-package-protocol/tests"))))
 
 (defsystem "app-package-protocol/runtime"
+  :version "0.3.0"
   :description "What a packaged application loads to find its installed directories"
   :license "MIT"
   :pathname "src"
   :components ((:file "runtime")))
 
 (defsystem "app-package-protocol/bundle"
-  :description "Build the executable with cl-repo bundle, through process-protocol"
+  :version "0.3.0"
+  :description "Build the program with cl-repo bundle, through process-protocol"
   :license "MIT"
   :depends-on ("app-package-protocol"
                (:version "process-protocol" "0.20.0"))
