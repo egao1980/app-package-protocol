@@ -40,7 +40,7 @@ A value of the wrong type is a `type-error` at construction. A payload source is
 (build-package *hello* backend :output-directory #p"packages/")   ; => a package-result
 ```
 
-`build-package` warns about each feature the backend cannot express (`unsupported-feature`), refuses a description with problems (`invalid-application`) and does not replace an existing package (`package-exists`) unless `:overwrite` is true. `application-features`, `unsupported-features`, `application-problems` and `validate-application` give the same answers without building.
+`build-package` warns about each feature the backend cannot express (`unsupported-feature`), refuses a description with problems (`invalid-application`) and does not replace an existing package (`package-exists`) unless `:overwrite` is true. A package that is a directory is removed before the new one is written, so no file of the old one stays. `application-features`, `unsupported-features`, `application-problems` and `validate-application` give the same answers without building.
 
 A result has `package-result-path`, `-size`, `-checksum`, `-format`, `-paths`. `sign-package` is part of the protocol; the default method signals `package-unsupported-operation`.
 
@@ -103,6 +103,16 @@ It returns the directory that `cl-repo` names, whatever the bundle is called. `:
 (getf (bundle-manifest #p"/src/hello/dist/hello/") :helpers)            ; => ("cl-stack-webview-helper.exe")
 (entry-point-bundle entry-point application backend)   ; the manifest of the bundle an entry point runs, or NIL
 ```
+
+**A world for the browser.** With `:target` the program is a [Miser](https://github.com/egao1980/miser) world that runs in a web worker, in place of an executable (`cl-repo` 0.59.0 or later; [what it needs](https://github.com/egao1980/cl-repository/blob/main/docs/reference.md#a-miser-world-for-the-browser)). [`app-package-backend-pwa`](https://github.com/egao1980/app-package-backend-pwa) makes an installable web application from it:
+
+```lisp
+(bundle-application "my-app" :directory #p"/src/my-app/"
+                             :target "emscripten/wasm32" :miser #p"/src/miser/"   ; a built checkout
+                             :work #p"/tmp/my-app-build/")   ; keeps the compiled files for the next time
+```
+
+Its manifest has no `:executable` but a `:world`, which is then the `:executable` of the entry point: `(make-entry-point :name "my-app" :executable "app.mir" :kind :gui)`. `:asdf` and `:strip-level` are passed on too.
 
 `bundle-manifest` returns NIL for a directory without one (an older `cl-repo`, another tool): it can be packaged all the same. Helper programs that `cl-repo` copied beside their library are in the `:program` payload already; they need no `:helper` payload.
 

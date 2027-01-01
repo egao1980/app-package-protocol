@@ -8,6 +8,25 @@
              (bundle-command "hello" :output "out" :compression t
                                      :cl-repo "my-cl-repo"))))
 
+(deftest the-command-line-of-a-world-for-the-browser
+  (ok (equal '("cl-repo" "bundle" "hello" "--output" "out"
+               "--target" "emscripten/wasm32" "--miser" "/src/miser/"
+               "--asdf" "/src/asdf.lisp" "--work" "/tmp/w" "--strip-level" "0")
+             (bundle-command "hello" :output "out" :target "emscripten/wasm32"
+                                     :miser "/src/miser/" :asdf "/src/asdf.lisp"
+                                     :work "/tmp/w" :strip-level 0)))
+  (ok (equal (list "--work" (uiop:native-namestring #p"/tmp/w/"))
+             (last (bundle-command "hello" :work #p"/tmp/w/") 2))
+      "a pathname is passed as the host writes it")
+  (with-fixture (dir temp-dir)
+    (let ((program (fake-cl-repo dir :exit-code 2)))
+      (ok (search "0.59.0"
+                  (handler-case (bundle-application "hello" :directory dir
+                                                            :cl-repo program
+                                                            :target "emscripten/wasm32")
+                    (bundle-failed (c) (princ-to-string c))))
+          "the report of an old cl-repo names the one that is needed"))))
+
 (defun fake-cl-repo (directory &key (exit-code 0) prints)
   "The path of a program in DIRECTORY that prints a line, then PRINTS, and exits."
   (uiop:native-namestring

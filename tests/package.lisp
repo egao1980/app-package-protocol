@@ -111,6 +111,22 @@
     (make-package-result :path path :application application
                          :backend backend :tree tree)))
 
+(defclass test-directory-backend (test-backend) ())
+
+(defmethod package-file-name (application (backend test-directory-backend))
+  (format nil "~A-dir" (application-name application)))
+
+(defmethod build-package (application (backend test-directory-backend)
+                          &key output-directory overwrite)
+  (declare (ignore overwrite))
+  (let* ((tree (stage-application application backend))
+         (path (uiop:ensure-directory-pathname
+                (merge-pathnames (package-file-name application backend)
+                                 output-directory))))
+    (write-tree tree path)
+    (make-package-result :path path :application application
+                         :backend backend :tree tree)))
+
 ;;; Descriptions
 
 (defun make-dist (directory)
@@ -132,6 +148,17 @@
                  :os "linux" :arch "amd64" :lisp (:type "SBCL" :version "2.6.11")
                  :libraries ("lib/libfoo.so") :helpers nil :data nil
                  :licenses ("licenses/foo/LICENSE"))))))
+
+(defun world-manifest-text (&rest overrides)
+  "The bundle.sexp that cl-repo bundle --target emscripten/wasm32 writes."
+  (with-standard-io-syntax
+      (prin1-to-string
+       (append overrides
+               '(:bundle-format 1 :name "app" :system "hello" :version "1.2.3"
+                 :executable nil :os "emscripten" :arch "wasm32" :world "app.mir"
+                 :keep-functions ("hello:start" "hello:entry")
+                 :vm ("miser-worker.js" "miser-worker.wasm")
+                 :data ("js/modules.js"))))))
 
 (defun simple-application (directory &rest overrides)
   "One console entry point over DIRECTORY's dist/, with a vendor."
